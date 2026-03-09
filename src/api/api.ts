@@ -1,4 +1,4 @@
-const API_BASE = "http://localhost:3000/api/v1"
+const API_BASE = "http://13.125.113.120:3000/api/v1"
 
 async function request(url: string, options?: RequestInit) {
   const res = await fetch(`${API_BASE}${url}`, {
