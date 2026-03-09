@@ -1,0 +1,54 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap');
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --white: #ffffff;
+  --bg: #f0f0ff;
+  --purple-light: #e8e0ff;
+  --purple: #a78bfa;
+  --purple-dark: #7c3aed;
+  --blue: #60a5fa;
+  --blue-light: #dbeafe;
+  --text: #1e1b4b;
+  --text-muted: #6b7280;
+  --radius: 20px;
+  --radius-sm: 12px;
+  --shadow: 0 4px 24px rgba(124, 58, 237, 0.10);
+  --shadow-lg: 0 8px 40px rgba(124, 58, 237, 0.18);
+}
+
+body {
+  font-family: 'Nunito', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+button {
+  font-family: 'Nunito', sans-serif;
+  cursor: pointer;
+  border: none;
+  outline: none;
+  transition: all 0.18s ease;
+}
+
+input {
+  font-family: 'Nunito', sans-serif;
+  outline: none;
+  border: none;
+}
+
+ul {
+  list-style: none;
+}
+
+@keyframes fadeOut {
+  0%   { opacity: 1; filter: blur(0px); }
+  70%  { opacity: 1; filter: blur(0px); }
+  100% { opacity: 0; filter: blur(6px); }
+}
