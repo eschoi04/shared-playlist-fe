@@ -165,7 +165,7 @@ export default function Room({ lang, setLang }: Props) {
 
   async function handleEnter() {
     if (!nickname.trim()) return
-    const res = await enterRoom(id!, nickname)
+    await enterRoom(id!, nickname)
     setJoined(true)
   }
 
