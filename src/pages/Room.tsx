@@ -234,10 +234,16 @@ export default function Room({ lang, setLang }: Props) {
       fontSize: "11px",
       color: "#9ca3af",
       fontWeight: 600,
-      lineHeight: 1.8,
+      lineHeight: 2,
     }}>
       <div>Music data powered by Last.fm API</div>
       <div>© 2026 SharedPlaylist</div>
+      <div>Built and deployed by Eunsong Choi</div>
+      <div style={{ display: "flex", justifyContent: "center", gap: "12px", marginTop: "6px" }}>
+        <a href="https://www.linkedin.com/in/eunsongchoi04" target="_blank" rel="noreferrer" style={{ color: "#a78bfa", textDecoration: "none", fontWeight: 700 }}>LinkedIn</a>
+        <a href="https://www.github.com/eschoi04" target="_blank" rel="noreferrer" style={{ color: "#a78bfa", textDecoration: "none", fontWeight: 700 }}>GitHub</a>
+        <a href="https://forms.gle/ruhd2B76yE1otKce7" target="_blank" rel="noreferrer" style={{ color: "#a78bfa", textDecoration: "none", fontWeight: 700 }}>Having an issue? Report here</a>
+      </div>
     </div>
   )
 
