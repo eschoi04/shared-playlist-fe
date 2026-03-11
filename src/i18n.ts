@@ -56,6 +56,7 @@ export const translations = {
     // Bubble messages
     bubble1: "그렇게 별로인가요? 😢",
     bubble3: "당신은 얼마나 좋은 곡을 추가했는지 두고 봐요. 🙄",
+    memberProTip: "💡 Pro tip! 멤버 이름을 클릭하면 각자가 추가한 곡을 볼 수 있어요.",
   },
   en: {
     // Home
@@ -79,7 +80,7 @@ export const translations = {
     deleteRoom: "🗑 Delete Room",
     deleteRoomConfirm: "Are you sure? This can't be undone. 🥲",
     extendConfirm: "Extend room expiry by 7 days? 📅",
-    screenshotBtn: "📸 Move to screenshot page",
+    screenshotBtn: "📸 Screenshot",
     textExportDesc: "Not working? Export as text.",
     textCopyBtn: "📋 Copy as Text",
     textCopied: "✅ Copied!",
@@ -114,6 +115,7 @@ export const translations = {
     // Bubble messages
     bubble1: "Really that bad? 😢",
     bubble3: "Let's see how good YOUR songs are. 🙄",
+    memberProTip: "💡 Pro tip! Click a member's name to see the tracks they added.",
   },
 } as const
 

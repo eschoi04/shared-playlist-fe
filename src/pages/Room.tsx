@@ -1,5 +1,6 @@
 /* eslint-disable react-hooks/purity */
 /* eslint-disable @typescript-eslint/no-unused-vars */
+
 import { useParams, useNavigate } from "react-router-dom"
 import { translations } from "../i18n"
 import type { Lang } from "../i18n"
@@ -14,6 +15,7 @@ import {
   getRoomInfo,
   deleteRoom,
   extendRoom,
+  getUserTracks,
 } from "../api/api"
 
 interface Props {
@@ -95,14 +97,54 @@ const S = {
   } as React.CSSProperties,
 }
 
+const LangSwitcher = ({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) => (
+  <div style={{ position: "fixed", top: "20px", right: "20px", display: "flex", gap: "6px", zIndex: 100 }}>
+    {(["ko", "en"] as Lang[]).map((l) => (
+      <button key={l} onClick={() => setLang(l)} style={{
+        padding: "6px 14px", borderRadius: "20px", fontWeight: 700, fontSize: "13px",
+        border: "none", cursor: "pointer", fontFamily: "'Nunito', sans-serif",
+        background: lang === l ? "linear-gradient(135deg, #7c3aed, #60a5fa)" : "white",
+        color: lang === l ? "white" : "#7c3aed",
+        boxShadow: "0 2px 8px rgba(124,58,237,0.15)",
+      }}>
+        {l === "ko" ? "🇰🇷 한국어" : "🇺🇸 English"}
+      </button>
+    ))}
+  </div>
+)
+
+const Footer = () => (
+  <div style={{
+    textAlign: "center",
+    padding: "24px 16px",
+    fontSize: "11px",
+    color: "#9ca3af",
+    fontWeight: 600,
+    lineHeight: 2,
+  }}>
+    <div>Built and deployed by Eunsong Choi</div>
+    <div>Music data powered by Last.fm API</div>
+    <div style={{ display: "flex", justifyContent: "center", gap: "12px", marginTop: "6px" }}>
+      <a href="https://www.linkedin.com/in/eunsongchoi04" target="_blank" rel="noreferrer" style={{ color: "#a78bfa", textDecoration: "none", fontWeight: 700 }}>LinkedIn</a>
+      <a href="https://www.github.com/eschoi04" target="_blank" rel="noreferrer" style={{ color: "#a78bfa", textDecoration: "none", fontWeight: 700 }}>GitHub</a>
+      <a href="https://forms.gle/ruhd2B76yE1otKce7" target="_blank" rel="noreferrer" style={{ color: "#a78bfa", textDecoration: "none", fontWeight: 700 }}>Having an issue? Report here</a>
+    </div>
+    <div style={{ marginTop: "6px" }}>© 2026 SharedPlaylist</div>
+  </div>
+)
+
 export default function Room({ lang, setLang }: Props) {
   const t = translations[lang]
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
 
   const [nickname, setNickname] = useState("")
+  const [userId, setUserId] = useState("")
   const [joined, setJoined] = useState(false)
   const [view, setView] = useState<"playlist" | "search" | "screenshot">("playlist")
+  const [selectedMember, setSelectedMember] = useState<{ name: string; userId: string } | null>(null)
+  const [memberTracks, setMemberTracks] = useState<PlaylistTrack[]>([])
+  const [memberUserIds, setMemberUserIds] = useState<Record<string, string>>({})
   const [copied, setCopied] = useState(false)
   const [textCopied, setTextCopied] = useState(false)
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null)
@@ -117,9 +159,19 @@ export default function Room({ lang, setLang }: Props) {
   const [members, setMembers] = useState<string[]>([])
   const [roomInfo, setRoomInfo] = useState<{ createdAt: string; expiresAt: string } | null>(null)
 
+  function showToast(message: string, type: "success" | "error" = "success") {
+    setToast({ message, type })
+    setTimeout(() => setToast(null), 3000)
+  }
+
+  const fmt = (iso: string) =>
+    new Date(iso).toLocaleString(lang === "ko" ? "ko-KR" : "en-US", { dateStyle: "medium", timeStyle: "short" })
+
   async function handleEnter() {
     if (!nickname.trim()) return
-    await enterRoom(id!, nickname)
+    const res = await enterRoom(id!, nickname)
+    setUserId(res.data.userId)
+    setMemberUserIds((prev) => ({ ...prev, [nickname]: res.data.userId }))
     setJoined(true)
   }
 
@@ -146,6 +198,12 @@ export default function Room({ lang, setLang }: Props) {
     if (!window.confirm(t.extendConfirm)) return
     const res = await extendRoom(id!)
     setRoomInfo((prev) => prev ? { ...prev, expiresAt: res.data.expiresAt } : prev)
+  }
+
+  function handleMemberClick(memberName: string) {
+    const filtered = playlist.filter((t) => t.addedBy === memberName)
+    setMemberTracks(filtered)
+    setSelectedMember({ name: memberName, userId: "" })
   }
 
   async function handleSearch() {
@@ -226,61 +284,32 @@ export default function Room({ lang, setLang }: Props) {
     init()
   }, [joined])
 
-
-  const Footer = () => (
+  const Toast = () => toast ? (
     <div style={{
-      textAlign: "center",
-      padding: "24px 16px",
-      fontSize: "11px",
-      color: "#9ca3af",
-      fontWeight: 600,
-      lineHeight: 2,
+      position: "fixed",
+      top: "80px",
+      left: "50%",
+      transform: "translateX(-50%)",
+      background: toast.type === "success" ? "#1e1b4b" : "#ef4444",
+      color: "white",
+      padding: "14px 24px",
+      borderRadius: "20px",
+      fontSize: "14px",
+      fontWeight: 700,
+      boxShadow: "0 8px 32px rgba(0,0,0,0.18)",
+      zIndex: 999,
+      whiteSpace: "nowrap",
+      animation: "fadeOut 3s ease forwards",
     }}>
-      <div>Built and deployed by Eunsong Choi</div>
-      <div>Music data powered by Last.fm API</div>
-      <div style={{ display: "flex", justifyContent: "center", gap: "12px", marginTop: "6px" }}>
-        <a href="https://www.linkedin.com/in/eunsongchoi04" target="_blank" rel="noreferrer" style={{ color: "#a78bfa", textDecoration: "none", fontWeight: 700 }}>LinkedIn</a>
-        <a href="https://www.github.com/eschoi04" target="_blank" rel="noreferrer" style={{ color: "#a78bfa", textDecoration: "none", fontWeight: 700 }}>GitHub</a>
-        <a href="https://forms.gle/ruhd2B76yE1otKce7" target="_blank" rel="noreferrer" style={{ color: "#a78bfa", textDecoration: "none", fontWeight: 700 }}>Having an issue? Report here</a>
-      </div>
-      <div style={{ marginTop: "6px" }}>© 2026 SharedPlaylist</div>
+      {toast.message}
     </div>
-  )
-
-  function showToast(message: string, type: "success" | "error" = "success") {
-    setToast({ message, type })
-    setTimeout(() => setToast(null), 3000)
-  }
-
-  const fmt = (iso: string) =>
-    new Date(iso).toLocaleString(lang === "ko" ? "ko-KR" : "en-US", { dateStyle: "medium", timeStyle: "short" })
+  ) : null
 
   /* ───── 입장 전 ───── */
   if (!joined) {
     return (
-      <div style={{
-        ...S.page,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-      }}>
-      {/* 언어 선택 */}
-      <div style={{ position: "fixed", top: "20px", right: "20px", display: "flex", gap: "6px", zIndex: 100 }}>
-        {(["ko", "en"] as Lang[]).map((l) => (
-          <button key={l} onClick={() => setLang(l)} style={{
-            padding: "6px 14px", borderRadius: "20px", fontWeight: 700, fontSize: "13px",
-            border: "none", cursor: "pointer", fontFamily: "'Nunito', sans-serif",
-            background: lang === l ? "linear-gradient(135deg, #7c3aed, #60a5fa)" : "white",
-            color: lang === l ? "white" : "#7c3aed",
-            boxShadow: "0 2px 8px rgba(124,58,237,0.15)",
-          }}>
-            {l === "ko" ? "🇰🇷 한국어" : "🇺🇸 English"}
-          </button>
-        ))}
-      </div>
-
-
+      <div style={{ ...S.page, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+        <LangSwitcher lang={lang} setLang={setLang} />
         <div style={{ ...S.card, maxWidth: "400px", width: "100%", padding: "40px 32px", textAlign: "center" }}>
           <div style={{ fontSize: "48px", marginBottom: "8px" }}>🎧</div>
           <h2 style={{
@@ -293,7 +322,6 @@ export default function Room({ lang, setLang }: Props) {
           <p style={{ color: "#6b7280", fontSize: "13px", fontWeight: 600, marginBottom: "28px" }}>
             {t.enterSubtitle}
           </p>
-
           <input
             style={S.input}
             value={nickname}
@@ -301,10 +329,7 @@ export default function Room({ lang, setLang }: Props) {
             placeholder={t.nicknamePlaceholder}
             onKeyDown={(e) => e.key === "Enter" && handleEnter()}
           />
-          <button
-            style={{ ...S.btn("primary"), width: "100%", marginTop: "4px" }}
-            onClick={handleEnter}
-          >
+          <button style={{ ...S.btn("primary"), width: "100%", marginTop: "4px" }} onClick={handleEnter}>
             {t.enterBtn}
           </button>
         </div>
@@ -316,48 +341,13 @@ export default function Room({ lang, setLang }: Props) {
   /* ───── 검색 화면 ───── */
   if (view === "search") {
     return (
-      <div style={S.page}>
-      {/* 토스트 */}
-      {toast && (
-        <div style={{
-          position: "fixed",
-          top: "80px",
-          left: "50%",
-          transform: "translateX(-50%)",
-          background: toast.type === "success" ? "#1e1b4b" : "#ef4444",
-          color: "white",
-          padding: "14px 24px",
-          borderRadius: "20px",
-          fontSize: "14px",
-          fontWeight: 700,
-          boxShadow: "0 8px 32px rgba(0,0,0,0.18)",
-          zIndex: 999,
-          whiteSpace: "nowrap",
-          animation: "fadeOut 3s ease forwards",
-        }}>
-          {toast.message}
-        </div>
-      )}
-      {/* 언어 선택 */}
-      <div style={{ position: "fixed", top: "20px", right: "20px", display: "flex", gap: "6px", zIndex: 100 }}>
-        {(["ko", "en"] as Lang[]).map((l) => (
-          <button key={l} onClick={() => setLang(l)} style={{
-            padding: "6px 14px", borderRadius: "20px", fontWeight: 700, fontSize: "13px",
-            border: "none", cursor: "pointer", fontFamily: "'Nunito', sans-serif",
-            background: lang === l ? "linear-gradient(135deg, #7c3aed, #60a5fa)" : "white",
-            color: lang === l ? "white" : "#7c3aed",
-            boxShadow: "0 2px 8px rgba(124,58,237,0.15)",
-          }}>
-            {l === "ko" ? "🇰🇷 한국어" : "🇺🇸 English"}
-          </button>
-        ))}
-      </div>
-
-        <div style={{ maxWidth: "560px", margin: "0 auto" }}>
+      <div style={{ ...S.page, display: "flex", flexDirection: "column" }}>
+        <Toast />
+        <LangSwitcher lang={lang} setLang={setLang} />
+        <div style={{ maxWidth: "560px", width: "100%", margin: "0 auto", flex: "1 0 auto" }}>
           <button style={{ ...S.btn("ghost"), marginBottom: "16px" }} onClick={() => setView("playlist")}>
-            ← 플레이리스트로
+            {t.backToPlaylist}
           </button>
-
           <div style={S.card}>
             <h2 style={{ fontSize: "20px", fontWeight: 900, marginBottom: "16px" }}>{t.searchTitle}</h2>
             <input
@@ -377,7 +367,6 @@ export default function Room({ lang, setLang }: Props) {
               {t.searchBtn}
             </button>
           </div>
-
           {searchResults.length > 0 && (
             <div style={S.card}>
               <h3 style={{ fontSize: "15px", fontWeight: 800, color: "#6b7280", marginBottom: "14px" }}>
@@ -385,36 +374,15 @@ export default function Room({ lang, setLang }: Props) {
               </h3>
               <ul style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                 {searchResults.map((track) => (
-                  <li
-                    key={`${track.title}-${track.author}`}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "12px",
-                      padding: "10px",
-                      borderRadius: "14px",
-                      background: "#fafafa",
-                    }}
-                  >
-                    <div style={{
-                      width: "44px", height: "44px", borderRadius: "10px",
-                      background: "linear-gradient(135deg, #e8e0ff, #dbeafe)",
-                      display: "flex", alignItems: "center", justifyContent: "center",
-                      fontSize: "20px", flexShrink: 0,
-                    }}>
-                      {track.imageUrl ? (
-                        <img src={track.imageUrl} width="44" height="44" style={{ borderRadius: "10px", objectFit: "cover" }} />
-                      ) : "🎵"}
+                  <li key={`${track.title}-${track.author}`} style={{ display: "flex", alignItems: "center", gap: "12px", padding: "10px", borderRadius: "14px", background: "#fafafa" }}>
+                    <div style={{ width: "44px", height: "44px", borderRadius: "10px", background: "linear-gradient(135deg, #e8e0ff, #dbeafe)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "20px", flexShrink: 0 }}>
+                      {track.imageUrl ? <img src={track.imageUrl} width="44" height="44" style={{ borderRadius: "10px", objectFit: "cover" }} /> : "🎵"}
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontWeight: 800, fontSize: "14px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                        {track.title}
-                      </div>
+                      <div style={{ fontWeight: 800, fontSize: "14px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{track.title}</div>
                       <div style={{ color: "#6b7280", fontSize: "12px", fontWeight: 600 }}>{track.author}</div>
                     </div>
-                    <button style={S.btn("primary")} onClick={() => handleAddTrack(track)}>
-                      + 추가
-                    </button>
+                    <button style={S.btn("primary")} onClick={() => handleAddTrack(track)}>{t.addBtn}</button>
                   </li>
                 ))}
               </ul>
@@ -429,74 +397,28 @@ export default function Room({ lang, setLang }: Props) {
   /* ───── 스크린샷 화면 ───── */
   if (view === "screenshot") {
     return (
-      <div style={{
-        position: "relative",
-        minHeight: "100vh",
-        background: "white",
-        padding: "48px 32px",
-        fontFamily: "'Nunito', sans-serif",
-      }}>
-        <div style={{ maxWidth: "480px", margin: "0 auto" }}>
-          <button
-            onClick={() => setView("playlist")}
-            style={{ ...S.btn("ghost"), marginBottom: "32px" }}
-          >
+      <div style={{ minHeight: "100vh", background: "white", padding: "48px 32px", fontFamily: "'Nunito', sans-serif", display: "flex", flexDirection: "column" }}>
+        <LangSwitcher lang={lang} setLang={setLang} />
+        <div style={{ maxWidth: "480px", width: "100%", margin: "0 auto", flex: 1 }}>
+          <button onClick={() => setView("playlist")} style={{ ...S.btn("ghost"), marginBottom: "32px" }}>
             {t.backBtn}
           </button>
-
-          <h2 style={{
-            fontSize: "22px", fontWeight: 900, marginBottom: "6px",
-            background: "linear-gradient(135deg, #7c3aed, #60a5fa)",
-            WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent",
-          }}>
+          <h2 style={{ fontSize: "22px", fontWeight: 900, marginBottom: "6px", background: "linear-gradient(135deg, #7c3aed, #60a5fa)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", fontFamily: "-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" }}>
             {t.sharedPlaylist}
           </h2>
-          <p style={{ color: "#6b7280", fontSize: "13px", fontWeight: 600, marginBottom: "32px" }}>
+          <p style={{ color: "#6b7280", fontSize: "13px", fontWeight: 600, marginBottom: "32px", fontFamily: "-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" }}>
             {playlist.length} {t.tracks}
           </p>
-
-          <div style={{
-            marginBottom: "24px",
-            padding: "14px 16px",
-            background: "#f5f0ff",
-            borderRadius: "14px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "12px",
-          }}>
-            <span style={{ fontSize: "13px", fontWeight: 600, color: "#6b7280" }}>
-  {t.textExportDesc}
-            </span>
-            <button
-              onClick={handleCopyText}
-              style={{
-                padding: "8px 14px", borderRadius: "10px", fontWeight: 700, fontSize: "13px",
-                border: "none", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0,
-                fontFamily: "'Nunito', sans-serif",
-                background: textCopied ? "#d1fae5" : "linear-gradient(135deg, #7c3aed, #60a5fa)",
-                color: textCopied ? "#065f46" : "white",
-              }}
-            >
+          <div style={{ marginBottom: "24px", padding: "14px 16px", background: "#f5f0ff", borderRadius: "14px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
+            <span style={{ fontSize: "13px", fontWeight: 600, color: "#6b7280" }}>{t.textExportDesc}</span>
+            <button onClick={handleCopyText} style={{ padding: "8px 14px", borderRadius: "10px", fontWeight: 700, fontSize: "13px", border: "none", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, fontFamily: "'Nunito', sans-serif", background: textCopied ? "#d1fae5" : "linear-gradient(135deg, #7c3aed, #60a5fa)", color: textCopied ? "#065f46" : "white" }}>
               {textCopied ? t.textCopied : t.textCopyBtn}
             </button>
           </div>
-
           <ul style={{ display: "flex", flexDirection: "column", gap: "0px" }}>
             {playlist.map((track, i) => (
-              <li
-                key={track.trackId}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "16px",
-                  padding: "14px 0",
-                  borderBottom: i < playlist.length - 1 ? "1px solid #f0f0f0" : "none",
-                }}
-              >
-                <span style={{ width: "24px", textAlign: "right", fontSize: "13px", fontWeight: 800, color: "#a78bfa", flexShrink: 0 }}>
-                  {i + 1}
-                </span>
+              <li key={track.trackId} style={{ display: "flex", alignItems: "center", gap: "16px", padding: "14px 0", borderBottom: i < playlist.length - 1 ? "1px solid #f0f0f0" : "none" }}>
+                <span style={{ width: "24px", textAlign: "right", fontSize: "13px", fontWeight: 800, color: "#a78bfa", flexShrink: 0 }}>{i + 1}</span>
                 <div>
                   <div style={{ fontWeight: 800, fontSize: "15px", color: "#1e1b4b", fontFamily: "-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" }}>{track.title}</div>
                   <div style={{ fontWeight: 600, fontSize: "13px", color: "#6b7280", fontFamily: "-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" }}>{track.author}</div>
@@ -512,251 +434,141 @@ export default function Room({ lang, setLang }: Props) {
 
   /* ───── 플레이리스트 화면 ───── */
   return (
-    <div style={S.page}>
-      {/* 토스트 */}
-      {toast && (
-        <div style={{
-          position: "fixed",
-          top: "80px",
-          left: "50%",
-          transform: "translateX(-50%)",
-          background: toast.type === "success" ? "#1e1b4b" : "#ef4444",
-          color: "white",
-          padding: "14px 24px",
-          borderRadius: "20px",
-          fontSize: "14px",
-          fontWeight: 700,
-          boxShadow: "0 8px 32px rgba(0,0,0,0.18)",
-          zIndex: 999,
-          whiteSpace: "nowrap",
-          animation: "fadeOut 3s ease forwards",
-        }}>
-          {toast.message}
+    <div style={{ ...S.page, display: "flex", flexDirection: "column", minHeight: "100vh" }}>
+      <Toast />
+      <LangSwitcher lang={lang} setLang={setLang} />
+
+      {/* 멤버 트랙 모달 */}
+      {selectedMember && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", zIndex: 200, display: "flex", alignItems: "flex-end", justifyContent: "center" }}
+          onClick={() => setSelectedMember(null)}>
+          <div style={{ background: "white", borderRadius: "28px 28px 0 0", width: "100%", maxWidth: "560px", maxHeight: "75vh", overflow: "auto", padding: "28px 24px 40px" }}
+            onClick={e => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+              <h3 style={{ fontSize: "18px", fontWeight: 900, color: "#1e1b4b", margin: 0 }}>
+                🎵 {selectedMember.name}{lang === "ko" ? "이 추가한 음악" : "'s Tracks"}
+              </h3>
+              <button onClick={() => setSelectedMember(null)} style={{ background: "#f3f4f6", border: "none", borderRadius: "50%", width: "32px", height: "32px", cursor: "pointer", fontSize: "16px", display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
+            </div>
+            {memberTracks.length === 0 ? (
+              <p style={{ color: "#9ca3af", textAlign: "center", fontWeight: 600, padding: "32px 0" }}>
+                {lang === "ko" ? "추가한 곡이 없어요." : "No tracks added yet."}
+              </p>
+            ) : (
+              <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: "0" }}>
+                {memberTracks.map((track, i) => (
+                  <li key={track.trackId} style={{ display: "flex", alignItems: "center", gap: "12px", padding: "12px 0", borderBottom: i < memberTracks.length - 1 ? "1px solid #f0f0f0" : "none" }}>
+                    <span style={{ width: "24px", textAlign: "right", fontSize: "13px", fontWeight: 800, color: "#a78bfa", flexShrink: 0 }}>{i + 1}</span>
+                    {track.imageUrl && <img src={track.imageUrl} alt="" style={{ width: "40px", height: "40px", borderRadius: "8px", objectFit: "cover", flexShrink: 0 }} />}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 800, fontSize: "14px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{track.title}</div>
+                      <div style={{ color: "#6b7280", fontSize: "12px", fontWeight: 600 }}>{track.author}</div>
+                    </div>
+                    <div style={{ fontSize: "12px", color: "#9ca3af", fontWeight: 700, flexShrink: 0 }}>👎 {track.dislike}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       )}
-
-      <div style={{ maxWidth: "560px", margin: "0 auto" }}>
-
+      {bubbleInfo && (
+        <div style={{ position: "fixed", bottom: "32px", left: "50%", transform: "translateX(-50%)", background: "#1e1b4b", color: "white", padding: "12px 20px", borderRadius: "20px", fontSize: "13px", fontWeight: 700, whiteSpace: "nowrap", boxShadow: "0 8px 32px rgba(0,0,0,0.2)", zIndex: 999, maxWidth: "calc(100vw - 48px)", textAlign: "center" }}>
+          {bubbleInfo.message}
+        </div>
+      )}
+      <div style={{ maxWidth: "560px", width: "100%", margin: "0 auto", flex: "1 0 auto" }}>
         {/* 헤더 카드 */}
         <div style={{ ...S.card, background: "linear-gradient(135deg, #7c3aed, #60a5fa)", color: "white" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "16px" }}>
             <div>
               <div style={{ fontSize: "13px", fontWeight: 700, opacity: 0.8, marginBottom: "4px" }}>{t.sharedPlaylist}</div>
-              <h2 style={{ fontSize: "20px", fontWeight: 900, letterSpacing: "-0.3px" }}>
-                {t.ourPlaylist}
-              </h2>
+              <h2 style={{ fontSize: "20px", fontWeight: 900, letterSpacing: "-0.3px" }}>{t.ourPlaylist}</h2>
             </div>
             <div style={{ display: "flex", gap: "8px" }}>
-              <button
-                onClick={handleCopyUrl}
-                style={{
-                  background: "rgba(255,255,255,0.25)",
-                  color: "white",
-                  padding: "8px 14px",
-                  borderRadius: "10px",
-                  fontWeight: 700,
-                  fontSize: "13px",
-                  border: "none",
-                  cursor: "pointer",
-                  backdropFilter: "blur(4px)",
-                }}
-              >
+              <button onClick={handleCopyUrl} style={{ background: "rgba(255,255,255,0.25)", color: "white", padding: "8px 14px", borderRadius: "10px", fontWeight: 700, fontSize: "13px", border: "none", cursor: "pointer", backdropFilter: "blur(4px)" }}>
                 {copied ? t.copied : t.share}
               </button>
-              <button
-                onClick={handleExtendRoom}
-                style={{
-                  background: "rgba(255,255,255,0.20)",
-                  color: "white",
-                  padding: "8px 14px",
-                  borderRadius: "10px",
-                  fontWeight: 700,
-                  fontSize: "13px",
-                  border: "none",
-                  cursor: "pointer",
-                  backdropFilter: "blur(4px)",
-                }}
-              >
+              <button onClick={handleExtendRoom} style={{ background: "rgba(255,255,255,0.20)", color: "white", padding: "8px 14px", borderRadius: "10px", fontWeight: 700, fontSize: "13px", border: "none", cursor: "pointer", backdropFilter: "blur(4px)" }}>
                 {t.extend}
               </button>
             </div>
           </div>
-
-          {/* 멤버 */}
           <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "12px" }}>
             {members.map((m) => (
-              <span key={m} style={{
-                background: "rgba(255,255,255,0.25)",
-                backdropFilter: "blur(4px)",
-                borderRadius: "20px",
-                padding: "4px 12px",
-                fontSize: "13px",
-                fontWeight: 700,
-              }}>
+              <span key={m} onClick={() => handleMemberClick(m)} style={{ background: "rgba(255,255,255,0.25)", backdropFilter: "blur(4px)", borderRadius: "20px", padding: "4px 12px", fontSize: "13px", fontWeight: 700, cursor: "pointer", transition: "background 0.2s" }}
+                onMouseOver={e => (e.currentTarget.style.background = "rgba(255,255,255,0.45)")}
+                onMouseOut={e => (e.currentTarget.style.background = "rgba(255,255,255,0.25)")}>
                 {m === nickname ? `${m} ${t.me}` : m}
               </span>
             ))}
           </div>
-
-          {/* 날짜 */}
           {roomInfo && (
             <div style={{ fontSize: "11px", opacity: 0.75, fontWeight: 600 }}>
               {t.createdAt} {fmt(roomInfo.createdAt)} · {t.expiresAt} {fmt(roomInfo.expiresAt)}
             </div>
           )}
+          <div style={{ fontSize: "11px", opacity: 0.7, fontWeight: 600, marginTop: "8px" }}>
+            {t.memberProTip}
+          </div>
         </div>
 
-        {/* 추가 버튼 */}
-        <button
-          style={{ ...S.btn("primary"), width: "100%", marginBottom: "16px", padding: "14px" }}
-          onClick={() => setView("search")}
-        >
+        <button style={{ ...S.btn("primary"), width: "100%", marginBottom: "16px", padding: "14px" }} onClick={() => setView("search")}>
           {t.addTrack}
         </button>
 
-        {/* 룸 삭제 */}
-        <button
-          onClick={handleDeleteRoom}
-          style={{
-            width: "100%",
-            marginBottom: "16px",
-            padding: "12px",
-            borderRadius: "14px",
-            background: "#fff0f0",
-            border: "1.5px solid #fecaca",
-            color: "#ef4444",
-            fontWeight: 800,
-            fontSize: "14px",
-            cursor: "pointer",
-          }}
-        >
+        <button onClick={handleDeleteRoom} style={{ width: "100%", marginBottom: "16px", padding: "12px", borderRadius: "14px", background: "#fff0f0", border: "1.5px solid #fecaca", color: "#ef4444", fontWeight: 800, fontSize: "14px", cursor: "pointer" }}>
           {t.deleteRoom}
         </button>
 
-        {/* 스크린샷 안내 */}
-        <div style={{
-          background: "white",
-          borderRadius: "20px",
-          padding: "18px 20px",
-          marginBottom: "16px",
-          boxShadow: "0 4px 24px rgba(124,58,237,0.08)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "12px",
-        }}>
+        <div style={{ background: "white", borderRadius: "20px", padding: "18px 20px", marginBottom: "16px", boxShadow: "0 4px 24px rgba(124,58,237,0.08)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
           <p style={{ fontSize: "13px", fontWeight: 600, color: "#6b7280", lineHeight: 1.5, margin: 0 }}>
-            {t.screenshotDesc.split("\n")[0]}<br />
-            {t.screenshotDesc.split("\n")[1]}
+            {t.screenshotDesc.split("\n")[0]}<br />{t.screenshotDesc.split("\n")[1]}
           </p>
-          <button
-            style={{ ...S.btn("ghost"), whiteSpace: "nowrap", flexShrink: 0 }}
-            onClick={() => setView("screenshot")}
-          >
+          <button style={{ ...S.btn("ghost"), whiteSpace: "nowrap", flexShrink: 0 }} onClick={() => setView("screenshot")}>
             {t.screenshotBtn}
           </button>
         </div>
 
-        {/* 플레이리스트 */}
         <div style={S.card}>
           <h3 style={{ fontSize: "16px", fontWeight: 900, marginBottom: "16px" }}>
             {t.playlistTitle} <span style={{ color: "#a78bfa" }}>{playlist.length}</span>
           </h3>
 
-          {/* 🏆 Dislike Awards */}
+          {/* Dislike Awards */}
           {(() => {
             const scores: Record<string, number> = {}
-            playlist.forEach((t) => {
-              if (t.dislike > 0) scores[t.addedBy] = (scores[t.addedBy] ?? 0) + t.dislike
+            playlist.forEach((track) => {
+              if (track.dislike > 0) scores[track.addedBy] = (scores[track.addedBy] ?? 0) + track.dislike
             })
             const ranked = Object.entries(scores).sort((a, b) => b[1] - a[1]).slice(0, 3)
             if (ranked.length === 0) return null
             const medals = ["🥇", "🥈", "🥉"]
             const confetti = ["🎊","🎉","✨","💫","🎈","🎀","⭐️","🌟"]
             return (
-              <div style={{
-                background: "linear-gradient(135deg, #1e1b4b 0%, #4c1d95 50%, #7c3aed 100%)",
-                borderRadius: "20px",
-                padding: "20px",
-                marginBottom: "20px",
-                position: "relative",
-                overflow: "hidden",
-              }}>
-                {/* 콘페티 배경 */}
+              <div style={{ background: "linear-gradient(135deg, #1e1b4b 0%, #4c1d95 50%, #7c3aed 100%)", borderRadius: "20px", padding: "20px", marginBottom: "20px", position: "relative", overflow: "hidden" }}>
                 {confetti.map((c, ci) => (
-                  <span key={ci} style={{
-                    position: "absolute",
-                    fontSize: ci % 2 === 0 ? "18px" : "13px",
-                    top: `${[10,5,15,8,2,18,6,12][ci]}%`,
-                    left: `${[5,18,30,45,58,70,82,92][ci]}%`,
-                    opacity: 0.25,
-                    transform: `rotate(${ci * 37}deg)`,
-                    pointerEvents: "none",
-                  }}>{c}</span>
+                  <span key={ci} style={{ position: "absolute", fontSize: ci % 2 === 0 ? "18px" : "13px", top: `${[10,5,15,8,2,18,6,12][ci]}%`, left: `${[5,18,30,45,58,70,82,92][ci]}%`, opacity: 0.25, transform: `rotate(${ci * 37}deg)`, pointerEvents: "none" }}>{c}</span>
                 ))}
-
-                {/* 타이틀 */}
                 <div style={{ textAlign: "center", marginBottom: "16px", position: "relative" }}>
-                  <div style={{ fontSize: "11px", fontWeight: 700, color: "rgba(255,255,255,0.6)", letterSpacing: "2px", textTransform: "uppercase", marginBottom: "4px" }}>
-                    {t.awardsTonight}
-                  </div>
-                  <div style={{ fontSize: "20px", fontWeight: 900, color: "white", letterSpacing: "-0.5px" }}>
-                    Dislike Awards
-                  </div>
-                  <div style={{ fontSize: "12px", color: "rgba(255,255,255,0.6)", fontWeight: 600, marginTop: "4px" }}>
-                    {t.awardsDesc}
-                  </div>
+                  <div style={{ fontSize: "11px", fontWeight: 700, color: "rgba(255,255,255,0.6)", letterSpacing: "2px", textTransform: "uppercase", marginBottom: "4px" }}>{t.awardsTonight}</div>
+                  <div style={{ fontSize: "20px", fontWeight: 900, color: "white", letterSpacing: "-0.5px" }}>Dislike Awards</div>
+                  <div style={{ fontSize: "12px", color: "rgba(255,255,255,0.6)", fontWeight: 600, marginTop: "4px" }}>{t.awardsDesc}</div>
                 </div>
-
-                {/* 1등 - 크게 */}
                 {ranked[0] && (
-                  <div style={{
-                    textAlign: "center",
-                    background: "rgba(255,255,255,0.12)",
-                    borderRadius: "16px",
-                    padding: "16px",
-                    marginBottom: "10px",
-                    backdropFilter: "blur(4px)",
-                    border: "1px solid rgba(255,255,255,0.15)",
-                  }}>
+                  <div style={{ textAlign: "center", background: "rgba(255,255,255,0.12)", borderRadius: "16px", padding: "16px", marginBottom: "10px", backdropFilter: "blur(4px)", border: "1px solid rgba(255,255,255,0.15)" }}>
                     <div style={{ fontSize: "36px", marginBottom: "4px" }}>🥇</div>
-                    <div style={{ fontSize: "20px", fontWeight: 900, color: "white", marginBottom: "4px" }}>
-                      {ranked[0][0]}
-                    </div>
-                    <div style={{
-                      display: "inline-block",
-                      background: "rgba(239,68,68,0.3)",
-                      border: "1px solid rgba(239,68,68,0.5)",
-                      borderRadius: "20px",
-                      padding: "3px 12px",
-                      fontSize: "13px",
-                      fontWeight: 700,
-                      color: "#fca5a5",
-                    }}>
-                      👎 {ranked[0][1]}
-                    </div>
+                    <div style={{ fontSize: "20px", fontWeight: 900, color: "white", marginBottom: "4px" }}>{ranked[0][0]}</div>
+                    <div style={{ display: "inline-block", background: "rgba(239,68,68,0.3)", border: "1px solid rgba(239,68,68,0.5)", borderRadius: "20px", padding: "3px 12px", fontSize: "13px", fontWeight: 700, color: "#fca5a5" }}>👎 {ranked[0][1]}</div>
                   </div>
                 )}
-
-                {/* 2,3등 - 나란히 */}
                 {ranked.slice(1).length > 0 && (
                   <div style={{ display: "flex", gap: "8px" }}>
                     {ranked.slice(1).map(([name, count], i) => (
-                      <div key={name} style={{
-                        flex: 1,
-                        textAlign: "center",
-                        background: "rgba(255,255,255,0.08)",
-                        borderRadius: "14px",
-                        padding: "12px 8px",
-                        border: "1px solid rgba(255,255,255,0.1)",
-                      }}>
+                      <div key={name} style={{ flex: 1, textAlign: "center", background: "rgba(255,255,255,0.08)", borderRadius: "14px", padding: "12px 8px", border: "1px solid rgba(255,255,255,0.1)" }}>
                         <div style={{ fontSize: "24px", marginBottom: "4px" }}>{medals[i + 1]}</div>
-                        <div style={{ fontSize: "14px", fontWeight: 800, color: "rgba(255,255,255,0.85)", marginBottom: "4px" }}>
-                          {name}
-                        </div>
-                        <div style={{ fontSize: "12px", fontWeight: 700, color: "rgba(255,255,255,0.5)" }}>
-                          👎 {count}
-                        </div>
+                        <div style={{ fontSize: "14px", fontWeight: 800, color: "rgba(255,255,255,0.85)", marginBottom: "4px" }}>{name}</div>
+                        <div style={{ fontSize: "12px", fontWeight: 700, color: "rgba(255,255,255,0.5)" }}>👎 {count}</div>
                       </div>
                     ))}
                   </div>
@@ -774,79 +586,19 @@ export default function Room({ lang, setLang }: Props) {
           ) : (
             <ul style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
               {playlist.map((track, i) => (
-                <li
-                  key={track.trackId}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "12px",
-                    padding: "12px",
-                    borderRadius: "16px",
-                    background: i % 2 === 0 ? "#fafafa" : "#f5f0ff",
-                  }}
-                >
-                  {/* 순번 */}
-                  <div style={{
-                    width: "24px", textAlign: "center",
-                    fontSize: "12px", fontWeight: 800, color: "#a78bfa", flexShrink: 0,
-                  }}>
-                    {i + 1}
+                <li key={track.trackId} style={{ display: "flex", alignItems: "center", gap: "12px", padding: "12px", borderRadius: "16px", background: i % 2 === 0 ? "#fafafa" : "#f5f0ff" }}>
+                  <div style={{ width: "24px", textAlign: "center", fontSize: "12px", fontWeight: 800, color: "#a78bfa", flexShrink: 0 }}>{i + 1}</div>
+                  <div style={{ width: "44px", height: "44px", borderRadius: "10px", background: "linear-gradient(135deg, #e8e0ff, #dbeafe)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "20px", flexShrink: 0, overflow: "hidden" }}>
+                    {track.imageUrl ? <img src={track.imageUrl} width="44" height="44" style={{ objectFit: "cover" }} /> : "🎵"}
                   </div>
-
-                  {/* 이미지 */}
-                  <div style={{
-                    width: "44px", height: "44px", borderRadius: "10px",
-                    background: "linear-gradient(135deg, #e8e0ff, #dbeafe)",
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                    fontSize: "20px", flexShrink: 0, overflow: "hidden",
-                  }}>
-                    {track.imageUrl ? (
-                      <img src={track.imageUrl} width="44" height="44" style={{ objectFit: "cover" }} />
-                    ) : "🎵"}
-                  </div>
-
-                  {/* 정보 */}
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 800, fontSize: "14px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                      {track.title}
-                    </div>
-                    <div style={{ color: "#6b7280", fontSize: "12px", fontWeight: 600 }}>
-                      {track.author} · <span style={{ color: "#a78bfa" }}>{t.by} {track.addedBy}</span>
-                    </div>
+                    <div style={{ fontWeight: 800, fontSize: "14px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{track.title}</div>
+                    <div style={{ color: "#6b7280", fontSize: "12px", fontWeight: 600 }}>{track.author} · <span style={{ color: "#a78bfa" }}>{t.by} {track.addedBy}</span></div>
                   </div>
-
-                  {/* 액션 */}
                   <div style={{ display: "flex", gap: "6px", flexShrink: 0 }}>
-                    <div style={{ position: "relative" }}>
-                      <button style={S.btn("soft")} onClick={() => handleDislike(track.trackId)}>
-                        👎 {track.dislike}
-                      </button>
-                      {bubbleInfo?.trackId === track.trackId && (
-                        <div style={{
-                          position: "fixed",
-                          bottom: "32px",
-                          left: "50%",
-                          transform: "translateX(-50%)",
-                          background: "#1e1b4b",
-                          color: "white",
-                          padding: "12px 20px",
-                          borderRadius: "20px",
-                          fontSize: "13px",
-                          fontWeight: 700,
-                          whiteSpace: "nowrap",
-                          boxShadow: "0 8px 32px rgba(0,0,0,0.2)",
-                          zIndex: 999,
-                          maxWidth: "calc(100vw - 48px)",
-                          textAlign: "center",
-                        }}>
-                          {bubbleInfo.message}
-                        </div>
-                      )}
-                    </div>
+                    <button style={S.btn("soft")} onClick={() => handleDislike(track.trackId)}>👎 {track.dislike}</button>
                     {track.addedBy === nickname && (
-                      <button style={S.btn("danger")} onClick={() => handleDeleteTrack(track.trackId)}>
-                        🗑
-                      </button>
+                      <button style={S.btn("danger")} onClick={() => handleDeleteTrack(track.trackId)}>🗑</button>
                     )}
                   </div>
                 </li>
@@ -854,8 +606,8 @@ export default function Room({ lang, setLang }: Props) {
             </ul>
           )}
         </div>
-      <Footer />
       </div>
+      <Footer />
     </div>
   )
 }

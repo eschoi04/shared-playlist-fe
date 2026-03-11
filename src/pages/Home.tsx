@@ -77,14 +77,14 @@ export default function Home({ lang, setLang }: Props) {
         </button>
       </div>
       <div style={{ textAlign: "center", padding: "24px 16px", fontSize: "11px", color: "#9ca3af", fontWeight: 600, lineHeight: 2 }}>
-        <div>Music data powered by Last.fm API</div>
-        <div>© 2026 SharedPlaylist</div>
         <div>Built and deployed by Eunsong Choi</div>
+        <div>Music data powered by Last.fm API</div>
         <div style={{ display: "flex", justifyContent: "center", gap: "12px", marginTop: "6px" }}>
           <a href="https://www.linkedin.com/in/eunsongchoi04" target="_blank" rel="noreferrer" style={{ color: "#a78bfa", textDecoration: "none", fontWeight: 700 }}>LinkedIn</a>
           <a href="https://www.github.com/eschoi04" target="_blank" rel="noreferrer" style={{ color: "#a78bfa", textDecoration: "none", fontWeight: 700 }}>GitHub</a>
           <a href="https://forms.gle/ruhd2B76yE1otKce7" target="_blank" rel="noreferrer" style={{ color: "#a78bfa", textDecoration: "none", fontWeight: 700 }}>Having an issue? Report here</a>
         </div>
+        <div style={{ marginTop: "6px" }}>© 2026 SharedPlaylist</div>
       </div>
     </div>
   )

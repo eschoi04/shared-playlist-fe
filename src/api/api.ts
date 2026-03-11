@@ -1,5 +1,6 @@
-const API_BASE = "https://api.shared-playlist.com/api/v1"
-
+const API_BASE = import.meta.env.PROD
+  ? "https://api.shared-playlist.com/api/v1"
+  : "/api/v1"
 async function request(url: string, options?: RequestInit) {
   const res = await fetch(`${API_BASE}${url}`, {
     credentials: "include",
