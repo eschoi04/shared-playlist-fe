@@ -1,6 +1,5 @@
 /* eslint-disable react-hooks/purity */
 /* eslint-disable @typescript-eslint/no-unused-vars */
-
 import { useParams, useNavigate } from "react-router-dom"
 import { translations } from "../i18n"
 import type { Lang } from "../i18n"
@@ -15,7 +14,6 @@ import {
   getRoomInfo,
   deleteRoom,
   extendRoom,
-  getUserTracks,
 } from "../api/api"
 
 interface Props {
@@ -139,12 +137,10 @@ export default function Room({ lang, setLang }: Props) {
   const navigate = useNavigate()
 
   const [nickname, setNickname] = useState("")
-  const [userId, setUserId] = useState("")
   const [joined, setJoined] = useState(false)
   const [view, setView] = useState<"playlist" | "search" | "screenshot">("playlist")
   const [selectedMember, setSelectedMember] = useState<{ name: string; userId: string } | null>(null)
   const [memberTracks, setMemberTracks] = useState<PlaylistTrack[]>([])
-  const [memberUserIds, setMemberUserIds] = useState<Record<string, string>>({})
   const [copied, setCopied] = useState(false)
   const [textCopied, setTextCopied] = useState(false)
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null)
@@ -170,8 +166,6 @@ export default function Room({ lang, setLang }: Props) {
   async function handleEnter() {
     if (!nickname.trim()) return
     const res = await enterRoom(id!, nickname)
-    setUserId(res.data.userId)
-    setMemberUserIds((prev) => ({ ...prev, [nickname]: res.data.userId }))
     setJoined(true)
   }
 
